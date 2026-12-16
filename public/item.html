@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f7fb">
+    <title>Saved item — CloudVault</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar">
+            <a class="brand" href="/items" aria-label="CloudVault home">
+                <span class="brand-mark" aria-hidden="true">C</span>
+                <span>cloudvault</span>
+            </a>
+
+            <div class="sidebar-label">WORKSPACE</div>
+            <nav class="navigation" aria-label="Main navigation">
+                <a class="nav-link active" href="/items"><span aria-hidden="true">▦</span> My library</a>
+                <a class="nav-link" href="/items"><span aria-hidden="true">▤</span> Notes</a>
+                <a class="nav-link" href="/items"><span aria-hidden="true">↗</span> Links</a>
+            </nav>
+
+            <div class="sidebar-bottom">
+                <div class="storage-icon" aria-hidden="true">☁</div>
+                <p class="storage-title">Your ideas, together.</p>
+                <p class="storage-copy">A little space for everything worth keeping.</p>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="topbar">
+                <div class="breadcrumb"><a href="/items">Workspace</a><span>/</span><a href="/items">My library</a><span>/</span>Item</div>
+                <div class="profile" aria-label="Your profile">A</div>
+            </header>
+
+            <section class="detail-wrap">
+                <a class="back-link" href="/items"><span aria-hidden="true">←</span> Back to your library</a>
+                <article id="item-detail" class="detail-card" aria-live="polite">
+                    <p class="detail-state">Loading your saved item…</p>
+                </article>
+            </section>
+            <footer class="footer">Made for the things you don’t want to forget <span>✦</span></footer>
+        </main>
+    </div>
+
+    <script>
+        const detail = document.getElementById('item-detail');
+        const itemId = window.location.pathname.split('/').filter(Boolean).pop();
+
+        function showError(message) {
+            detail.replaceChildren();
+            const state = document.createElement('p');
+            state.className = 'detail-state error';
+            state.textContent = message;
+            detail.append(state);
+        }
+
+        async function loadItem() {
+            try {
+                const response = await fetch(`/api/items/${encodeURIComponent(itemId)}`);
+                if (response.status === 404) {
+                    showError('We couldn’t find that saved item.');
+                    return;
+                }
+                if (!response.ok) {
+                    throw new Error('The saved item could not be loaded.');
+                }
+
+                const item = await response.json();
+                document.title = `${item.title} — CloudVault`;
+                detail.replaceChildren();
+
+                const top = document.createElement('div');
+                top.className = 'card-top';
+                const icon = document.createElement(item.type === 'link' ? 'a' : 'span');
+                icon.className = `item-icon ${item.type === 'link' ? 'item-link-icon' : 'item-note-icon'}`;
+                icon.textContent = item.type === 'link' ? '↗' : '▤';
+                if (item.type === 'link') {
+                    try {
+                        const url = new URL(item.content);
+                        if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+                            throw new Error('Unsupported link protocol');
+                        }
+                        icon.href = url.href;
+                        icon.target = '_blank';
+                        icon.rel = 'noopener noreferrer';
+                        icon.setAttribute('aria-label', `Open ${item.title} in a new tab`);
+                    } catch {
+                        icon.setAttribute('aria-hidden', 'true');
+                    }
+                } else {
+                    icon.setAttribute('aria-hidden', 'true');
+                }
+                const badge = document.createElement('span');
+                badge.className = `type-badge ${item.type}`;
+                badge.textContent = item.type;
+                top.append(icon, badge);
+
+                const title = document.createElement('h1');
+                title.textContent = item.title;
+                const description = document.createElement('p');
+                description.className = 'detail-description';
+
+                detail.append(top, title, description);
+                if (item.type === 'link') {
+                    try {
+                        const url = new URL(item.content);
+                        if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+                            throw new Error('Unsupported link protocol');
+                        }
+                        description.textContent = item.content;
+                        const openLink = document.createElement('a');
+                        openLink.className = 'detail-link';
+                        openLink.href = url.href;
+                        openLink.target = '_blank';
+                        openLink.rel = 'noopener noreferrer';
+                        openLink.textContent = `Open ${url.hostname}`;
+                        detail.append(openLink);
+                    } catch {
+                        description.textContent = item.content;
+                    }
+                } else {
+                    description.textContent = item.content;
+                }
+
+                const metadata = document.createElement('div');
+                metadata.className = 'detail-meta';
+                const itemNumber = document.createElement('span');
+                const itemNumberLabel = document.createElement('strong');
+                itemNumberLabel.textContent = 'Item ID: ';
+                itemNumber.append(itemNumberLabel, document.createTextNode(item.id));
+                const itemType = document.createElement('span');
+                const itemTypeLabel = document.createElement('strong');
+                itemTypeLabel.textContent = 'Collection: ';
+                itemType.append(itemTypeLabel, document.createTextNode(item.type === 'link' ? 'Saved links' : 'Notes'));
+                metadata.append(itemNumber, itemType);
+                detail.append(metadata);
+            } catch (error) {
+                showError(error.message || 'Could not load this item. Please refresh to try again.');
+            }
+        }
+
+        loadItem();
+    </script>
+</body>
+</html>

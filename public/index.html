@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f7fb">
+    <title>CloudVault — Your saved space</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar">
+            <a class="brand" href="/" aria-label="CloudVault home">
+                <span class="brand-mark" aria-hidden="true">C</span>
+                <span>cloudvault</span>
+            </a>
+
+            <div class="sidebar-label">WORKSPACE</div>
+            <nav class="navigation" aria-label="Main navigation">
+                <a class="nav-link active" href="#library"><span aria-hidden="true">▦</span> My library</a>
+                <a class="nav-link" href="#library" data-filter-link="note"><span aria-hidden="true">▤</span> Notes</a>
+                <a class="nav-link" href="#library" data-filter-link="link"><span aria-hidden="true">↗</span> Links</a>
+            </nav>
+
+            <div class="sidebar-bottom">
+                <div class="storage-icon" aria-hidden="true">☁</div>
+                <p class="storage-title">Your ideas, together.</p>
+                <p class="storage-copy">A little space for everything worth keeping.</p>
+            </div>
+        </aside>
+
+        <main class="main-content" id="library">
+            <header class="topbar">
+                <div class="breadcrumb">Workspace <span>/</span> My library</div>
+                <div class="profile" aria-label="Your profile">A</div>
+            </header>
+
+            <section class="page-heading">
+                <div>
+                    <p class="eyebrow">YOUR PERSONAL SPACE</p>
+                    <h1>Good things,<br class="mobile-break"> all in one place.</h1>
+                    <p class="page-subtitle">Keep your notes and favorite links close at hand.</p>
+                </div>
+                <div class="heading-art" aria-hidden="true">
+                    <span class="art-orbit orbit-one"></span>
+                    <span class="art-orbit orbit-two"></span>
+                    <span class="art-cloud">☁</span>
+                    <span class="art-sparkle sparkle-one">✦</span>
+                    <span class="art-sparkle sparkle-two">✧</span>
+                </div>
+            </section>
+
+            <section class="stats" aria-label="Library summary">
+                <article class="stat-card">
+                    <div class="stat-icon total-icon" aria-hidden="true">▦</div>
+                    <div><p class="stat-label">TOTAL ITEMS</p><p class="stat-value" id="total-count">—</p></div>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-icon notes-icon" aria-hidden="true">▤</div>
+                    <div><p class="stat-label">NOTES</p><p class="stat-value" id="notes-count">—</p></div>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-icon links-icon" aria-hidden="true">↗</div>
+                    <div><p class="stat-label">SAVED LINKS</p><p class="stat-value" id="links-count">—</p></div>
+                </article>
+            </section>
+
+            <section class="library-section">
+                <div class="section-heading">
+                    <div>
+                        <h2>Your library</h2>
+                        <p class="section-subtitle">A collection of things you’ve saved.</p>
+                    </div>
+                    <label class="search-box">
+                        <span aria-hidden="true">⌕</span>
+                        <input id="search-input" type="search" placeholder="Search your library" aria-label="Search your library">
+                    </label>
+                </div>
+
+                <div class="filters" role="group" aria-label="Filter items">
+                    <button class="filter-button selected" type="button" data-filter="all">Everything</button>
+                    <button class="filter-button" type="button" data-filter="note">Notes</button>
+                    <button class="filter-button" type="button" data-filter="link">Links</button>
+                </div>
+
+                <div id="items-grid" class="items-grid" aria-live="polite">
+                    <p class="loading-message">Gathering your saved items…</p>
+                </div>
+                <p id="error-message" class="error-message" role="alert" hidden></p>
+            </section>
+            <footer class="footer">Made for the things you don’t want to forget <span>✦</span></footer>
+        </main>
+    </div>
+
+    <script>
+        const grid = document.getElementById('items-grid');
+        const errorMessage = document.getElementById('error-message');
+        const searchInput = document.getElementById('search-input');
+        const filterButtons = document.querySelectorAll('.filter-button');
+        let allItems = [];
+        let activeFilter = 'all';
+
+        function renderItems() {
+            const query = searchInput.value.trim().toLowerCase();
+            const visibleItems = allItems.filter((item) => {
+                const matchesType = activeFilter === 'all' || item.type === activeFilter;
+                const matchesQuery = `${item.title} ${item.content}`.toLowerCase().includes(query);
+                return matchesType && matchesQuery;
+            });
+
+            grid.replaceChildren();
+            if (visibleItems.length === 0) {
+                const emptyMessage = document.createElement('p');
+                emptyMessage.className = 'empty-message';
+                emptyMessage.textContent = allItems.length ? 'No items match your search.' : 'Your library is empty.';
+                grid.append(emptyMessage);
+                return;
+            }
+
+            visibleItems.forEach((item, index) => {
+                const card = document.createElement('article');
+                card.className = `item-card ${item.type === 'link' ? 'link-card' : 'note-card'}`;
+                card.style.setProperty('--card-order', index);
+
+                const cardTop = document.createElement('div');
+                cardTop.className = 'card-top';
+                const icon = document.createElement(item.type === 'link' ? 'a' : 'span');
+                icon.className = `item-icon ${item.type === 'link' ? 'item-link-icon' : 'item-note-icon'}`;
+                icon.textContent = item.type === 'link' ? '↗' : '▤';
+                if (item.type === 'link') {
+                    try {
+                        const url = new URL(item.content);
+                        if (url.protocol === 'https:' || url.protocol === 'http:') {
+                            icon.href = url.href;
+                            icon.target = '_blank';
+                            icon.rel = 'noopener noreferrer';
+                            icon.setAttribute('aria-label', `Open ${item.title} in a new tab`);
+                        } else {
+                            icon.setAttribute('aria-hidden', 'true');
+                        }
+                    } catch {
+                        icon.setAttribute('aria-hidden', 'true');
+                    }
+                } else {
+                    icon.setAttribute('aria-hidden', 'true');
+                }
+                const badge = document.createElement('span');
+                badge.className = `type-badge ${item.type}`;
+                badge.textContent = item.type;
+                cardTop.append(icon, badge);
+
+                const title = document.createElement('h3');
+                title.className = 'item-title';
+                const titleLink = document.createElement('a');
+                titleLink.href = `/items/${encodeURIComponent(item.id)}`;
+                titleLink.textContent = item.title;
+                title.append(titleLink);
+                const content = document.createElement('p');
+                content.className = 'item-content';
+
+                if (item.type === 'link') {
+                    try {
+                        const url = new URL(item.content);
+                        if (url.protocol === 'https:' || url.protocol === 'http:') {
+                            const link = document.createElement('a');
+                            link.href = url.href;
+                            link.target = '_blank';
+                            link.rel = 'noopener noreferrer';
+                            link.textContent = url.hostname;
+                            content.append(link);
+                        } else {
+                            content.textContent = item.content;
+                        }
+                    } catch {
+                        content.textContent = item.content;
+                    }
+                } else {
+                    content.textContent = item.content;
+                }
+
+                card.append(cardTop, title, content);
+                grid.append(card);
+            });
+        }
+
+        filterButtons.forEach((button) => {
+            button.addEventListener('click', () => {
+                activeFilter = button.dataset.filter;
+                filterButtons.forEach((filterButton) => {
+                    const selected = filterButton === button;
+                    filterButton.classList.toggle('selected', selected);
+                    filterButton.setAttribute('aria-pressed', String(selected));
+                });
+                renderItems();
+            });
+        });
+
+        document.querySelectorAll('[data-filter-link]').forEach((link) => {
+            link.addEventListener('click', () => {
+                const filter = link.dataset.filterLink;
+                const matchingButton = document.querySelector(`.filter-button[data-filter="${filter}"]`);
+                if (matchingButton) matchingButton.click();
+            });
+        });
+
+        searchInput.addEventListener('input', renderItems);
+
+        async function loadLibrary() {
+            try {
+                const [itemsResponse, statsResponse] = await Promise.all([
+                    fetch('/api/items'),
+                    fetch('/api/stats')
+                ]);
+                if (!itemsResponse.ok || !statsResponse.ok) {
+                    throw new Error('The library could not be loaded from the server.');
+                }
+                allItems = await itemsResponse.json();
+                const stats = await statsResponse.json();
+                document.getElementById('total-count').textContent = allItems.length;
+                document.getElementById('notes-count').textContent = stats.notes;
+                document.getElementById('links-count').textContent = stats.links;
+                errorMessage.hidden = true;
+                renderItems();
+            } catch (error) {
+                grid.replaceChildren();
+                errorMessage.textContent = error.message || 'Could not load your library. Please refresh to try again.';
+                errorMessage.hidden = false;
+            }
+        }
+
+        loadLibrary();
+    </script>
+</body>
+</html>
